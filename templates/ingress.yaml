@@ -1,0 +1,32 @@
+{{- if .Values.ingress.enabled }}
+# Duz Kubernetes ve AKS icin - kumede bir Ingress Controller kurulu/aktif
+# olmalidir (orn. ingress-nginx, ya da AKS'nin yonetilen "App Routing"
+# eklentisi). OpenShift'te bunun yerine route.enabled kullanilir.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "s3bridgetool.fullname" . }}
+  labels:
+    {{- include "s3bridgetool.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  ingressClassName: {{ required "ingress.className zorunludur (kumenizde kurulu IngressClass adi)." .Values.ingress.className }}
+  rules:
+    - host: {{ required "ingress.host zorunludur (orn. s3bridgetool.example.com)." .Values.ingress.host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "s3bridgetool.fullname" . }}
+                port:
+                  name: http
+  {{- with .Values.ingress.tls }}
+  tls:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- end }}

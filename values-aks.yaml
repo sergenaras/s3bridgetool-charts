@@ -1,0 +1,31 @@
+# Azure Kubernetes Service (AKS) icin ornek degerler - values.yaml uzerine
+# bindirilir:
+#
+#   helm install s3bridgetool ./deploy/helm/s3bridgetool \
+#     -n s3bridgetool --create-namespace \
+#     -f deploy/helm/s3bridgetool/values-aks.yaml \
+#     --set image.repository=<DEĞİŞTİR> \
+#     --set-string secret.masterKey="$(openssl rand -base64 32)" \
+#     --set-string secret.jwtSecret="$(openssl rand -base64 32)"
+#
+# On kosul: bir Ingress Controller aktif (AKS'nin yonetilen "App Routing"
+# eklentisi ya da elle kurulmus ingress-nginx/AGIC). ACR'yi AKS'e baglamak
+# icin: az aks update -n <cluster> -g <rg> --attach-acr <acrname>
+
+image:
+  repository: myregistry.azurecr.io/s3bridgetool/s3bridgetool   ## DEĞİŞTİR: Azure Container Registry adresiniz
+  tag: "1.0.0"   ## DEĞİŞTİR: build ettiginiz imajin etiketi
+
+ingress:
+  enabled: true
+  ## DEĞİŞTİR: yonetilen "App Routing" eklentisi yoksa "nginx" (elle
+  ## kurulan ingress-nginx) ya da "azure-application-gateway" (AGIC) kullanin
+  className: webapprouting.kubernetes.azure.com
+  host: s3bridgetool.example.com   ## DEĞİŞTİR: gercek alan adiniz
+
+persistence:
+  size: 10Gi   ## DEĞİŞTİR: beklenen katalog/DB hacminize gore
+  # AKS'te en yaygin StorageClass'lar: managed-csi (Azure Disk, ReadWriteOnce
+  # - varsayilan oneri), azurefile-csi (RWX gerekiyorsa - bu proje icin
+  # gerekmiyor, PVC zaten RWO).
+  storageClassName: managed-csi   ## DEĞİŞTİR: kumenizde farkli bir class kullaniyorsaniz degistirin

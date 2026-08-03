@@ -1,0 +1,38 @@
+# Duz (OpenShift/AKS olmayan) bir Kubernetes kumesi icin ornek degerler -
+# values.yaml uzerine bindirilir:
+#
+#   helm install s3bridgetool ./deploy/helm/s3bridgetool \
+#     -n s3bridgetool --create-namespace \
+#     -f deploy/helm/s3bridgetool/values-kubernetes.yaml \
+#     --set image.repository=<DEĞİŞTİR> \
+#     --set-string secret.masterKey="$(openssl rand -base64 32)" \
+#     --set-string secret.jwtSecret="$(openssl rand -base64 32)"
+#
+# On kosul: kumede bir Ingress Controller kurulu olmali (orn. ingress-nginx).
+
+image:
+  repository: registry.example.com/s3bridgetool/s3bridgetool   ## DEĞİŞTİR: erisebildiginiz registry adresi (Harbor, kendi private registry'niz vb. - CLAUDE.md Bolum 10 air-gapped senaryosunda Harbor)
+  tag: "1.0.0"   ## DEĞİŞTİR: build ettiginiz imajin etiketi
+
+ingress:
+  enabled: true
+  className: nginx   ## DEĞİŞTİR: kumenizde kurulu IngressClass adi
+  host: s3bridgetool.example.com   ## DEĞİŞTİR: gercek alan adiniz
+  ## Ingress controller'iniza gore ek annotation GEREKEBILIR, ornekler:
+  # annotations:
+  #   nginx.ingress.kubernetes.io/ssl-redirect: "true"
+  #   cert-manager.io/cluster-issuer: letsencrypt-prod
+  ## TLS ISTEGE BAGLI: cert-manager kuruluysa ya da elle bir TLS Secret
+  ## olusturduysaniz asagidaki listeyi doldurun.
+  # tls:
+  #   - hosts:
+  #       - s3bridgetool.example.com
+  #     secretName: s3bridgetool-tls
+
+persistence:
+  size: 10Gi   ## DEĞİŞTİR: beklenen katalog/DB hacminize gore
+  ## DEĞİŞTİR (opsiyonel): kumenizde varsayilan StorageClass yoksa ya da
+  ## farkli bir class kullanmak isterseniz (orn. "local-path", "longhorn"),
+  ## asagidaki satiri acin. Bos birakilirsa kumenin varsayilan
+  ## StorageClass'i kullanilir.
+  # storageClassName: local-path

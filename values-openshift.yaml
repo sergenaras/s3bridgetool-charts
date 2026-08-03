@@ -1,0 +1,31 @@
+# OpenShift (OCP) icin ornek degerler - values.yaml uzerine bindirilir:
+#
+#   helm install s3bridgetool ./deploy/helm/s3bridgetool \
+#     -n s3bridgetool --create-namespace \
+#     -f deploy/helm/s3bridgetool/values-openshift.yaml \
+#     --set image.repository=<DEĞİŞTİR> \
+#     --set-string secret.masterKey="$(openssl rand -base64 32)" \
+#     --set-string secret.jwtSecret="$(openssl rand -base64 32)"
+#
+# CLAUDE.md Bolum 2: "Calisma yeri: OCP deployment oncelikli" - Route,
+# HAProxy router ile dogal entegre olur (edge TLS terminasyonu).
+
+image:
+  repository: image-registry.openshift-image-registry.svc:5000/s3bridgetool/s3bridgetool   ## DEĞİŞTİR: OCP dahili registry (`oc registry info`) ya da air-gapped Harbor adresi (CLAUDE.md Bolum 10)
+  tag: "1.0.0"   ## DEĞİŞTİR: build ettiginiz imajin etiketi
+
+route:
+  enabled: true
+  host: s3bridgetool.apps.example.com   ## DEĞİŞTİR: kumenizin uygulama alan adi
+
+# runAsUser BILEREK YOK: OCP'nin varsayilan "restricted" SCC'si rastgele
+# bir UID atar (GID hep 0), imajin varsayilan securityContext'i (values.yaml
+# podSecurityContext/containerSecurityContext) buna zaten uyumludur.
+
+persistence:
+  size: 10Gi   ## DEĞİŞTİR: beklenen katalog/DB hacminize gore
+  ## DEĞİŞTİR (opsiyonel): OCP kumenizde varsayilan StorageClass yerine
+  ## belirli birini kullanmak isterseniz (orn. ODF/Ceph RBD icin
+  ## "ocs-storagecluster-ceph-rbd") asagidaki satiri acin. Bos birakilirsa
+  ## kumenin varsayilan StorageClass'i kullanilir.
+  # storageClassName: ocs-storagecluster-ceph-rbd

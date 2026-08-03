@@ -1,0 +1,24 @@
+apiVersion: v2
+name: s3bridgetool
+description: >-
+  S3 uyumlu object storage ortamlari (AWS S3, MinIO, Ceph RGW, NooBaa, ...)
+  arasinda denetlenebilir veri tasima ve dogrulama araci. OpenShift Route,
+  duz Kubernetes/AKS Ingress; SQLite (varsayilan, tek pod) veya harici
+  PostgreSQL destekler.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - s3
+  - object-storage
+  - minio
+  - ceph-rgw
+  - rclone
+  - migration
+  - openshift
+maintainers:
+  - name: s3bridgetool
+sources:
+  - https://github.com/sergenaras/s3bridgetool-charts
+annotations:
+  artifacthub.io/license: Apache-2.0

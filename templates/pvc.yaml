@@ -1,0 +1,29 @@
+{{- if and .Values.persistence.enabled (not .Values.persistence.existingClaim) }}
+# Tek kalici hacim: SQLite DB + katalog snapshot'lari + job loglari hepsi
+# /app/data altinda (bkz. Dockerfile ENV S3BT_DATABASE_URL/CATALOG_STORAGE_PATH/
+# JOB_LOG_DIR). CLAUDE.md Bolum 4: 6M nesnelik "detailed" bir katalog
+# snapshot'i ~1GB - saklama politikasi ve katalog sayisina gore boyutu
+# arttirin (values.yaml persistence.size).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "s3bridgetool.pvcName" . }}
+  labels:
+    {{- include "s3bridgetool.labels" . | nindent 4 }}
+  {{- with .Values.persistence.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  accessModes:
+    - {{ .Values.persistence.accessMode }}   ## SQLite tek yazicilidir (bkz. deployment.yaml replicas notu) - RWX'e gerek yok
+  {{- with .Values.persistence.storageClassName }}
+  # bos birakilirsa kumenin varsayilan StorageClass'i kullanilir (her ucu
+  # ortamda da farkli isimlenir: OCP/ODF, AKS/managed-csi, kendi
+  # kurdugunuz Kubernetes'te local-path/longhorn vb.)
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.persistence.size }}
+{{- end }}

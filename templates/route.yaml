@@ -1,0 +1,25 @@
+{{- if .Values.route.enabled }}
+# OpenShift'e ozeldir (route.openshift.io/v1) - CLAUDE.md Bolum 2: "Calisma
+# yeri: OCP deployment oncelikli". Duz Kubernetes/AKS icin bunun yerine
+# ingress.enabled kullanilir.
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: {{ include "s3bridgetool.fullname" . }}
+  labels:
+    {{- include "s3bridgetool.labels" . | nindent 4 }}
+  {{- with .Values.route.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  host: {{ required "route.host zorunludur (orn. s3bridgetool.apps.example.com - `oc get routes`/kume ingress domain'i ile eslesmeli)." .Values.route.host | quote }}
+  to:
+    kind: Service
+    name: {{ include "s3bridgetool.fullname" . }}
+  port:
+    targetPort: http
+  tls:
+    termination: {{ .Values.route.termination }}
+    insecureEdgeTerminationPolicy: {{ .Values.route.insecureEdgeTerminationPolicy }}
+{{- end }}

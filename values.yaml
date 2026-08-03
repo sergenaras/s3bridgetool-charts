@@ -1,0 +1,163 @@
+# s3bridgetool Helm chart - varsayilan degerler.
+#
+# Bu chart, projenin daha once deploy/kustomize/ altinda tuttugu
+# base+overlays(openshift/kubernetes/aks)+components(route/ingress) yapisinin
+# yerini alir. Ayni ortam secenekleri artik burada tek bir degerler kumesi
+# olarak sunuluyor; platforma ozgu ornekler icin bu dizindeki
+# values-openshift.yaml / values-kubernetes.yaml / values-aks.yaml
+# dosyalarina bakin (README.md).
+#
+# "DEĞİŞTİR" notu olan alanlar ortaminiza gore mutlaka gozden gecirilmesi
+# gereken alanlardir.
+
+image:
+  repository: s3bridgetool   ## DEĞİŞTİR: registry adresiniz (Harbor, ACR, OCP dahili registry - CLAUDE.md Bolum 10 air-gapped senaryosu)
+  tag: ""                    # bos birakilirsa Chart.yaml'daki appVersion kullanilir
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+  # - name: harbor-pull-secret
+
+nameOverride: ""
+fullnameOverride: ""
+
+# DIKKAT: replicaCount BILEREK burada/values'ta YOK, templates/deployment.yaml
+# icinde 1 olarak SABITLENMIS durumda. Varsayilan veritabani SQLite'tir - tek
+# dosyadir ve PVC ReadWriteOnce uzerinde durur; birden fazla pod'un ayni anda
+# yazmasi veri bozulmasi riski dogurur (CLAUDE.md Bolum 2, 7.10). Coklu pod /
+# yatay olceklemeden once Ayarlar ekranindan PostgreSQL'e gecin ("Postgres'e
+# tasi" sihirbazi) - bu deger o zaman bile chart disinda, bilerek ele
+# alinmasi gereken bir karardir.
+
+service:
+  type: ClusterIP
+  port: 8000
+
+route:
+  # OpenShift'e ozel (route.openshift.io/v1) - sadece OCP kumelerinde
+  # mevcuttur. CLAUDE.md Bolum 2: "Calisma yeri: OCP deployment oncelikli",
+  # bu yuzden OCP'de ingress.enabled DEGIL route.enabled kullanilir (HAProxy
+  # router ile dogal entegre, edge TLS). ingress.enabled ile AYNI ANDA true
+  # OLMAMALIDIR - ikisi de acilirsa chart render hatasi verir.
+  enabled: false
+  host: ""   ## DEĞİŞTİR: orn. s3bridgetool.apps.example.com (`oc get routes`/kume ingress domain'i ile eslesmeli)
+  termination: edge
+  insecureEdgeTerminationPolicy: Redirect
+  annotations: {}
+
+ingress:
+  # Duz Kubernetes / AKS icin - kumede bir Ingress Controller kurulu/aktif
+  # olmalidir (orn. ingress-nginx, ya da AKS'nin yonetilen "App Routing"
+  # eklentisi). OpenShift'te bunun yerine route.enabled kullanilir.
+  enabled: false
+  className: nginx   ## DEĞİŞTİR: duz Kubernetes (ingress-nginx) -> nginx | AKS yonetilen "App Routing" -> webapprouting.kubernetes.azure.com | AKS+AGIC -> azure-application-gateway
+  host: ""            ## DEĞİŞTİR: orn. s3bridgetool.example.com
+  annotations: {}
+    # nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    # cert-manager.io/cluster-issuer: letsencrypt-prod
+  tls: []
+    # - secretName: s3bridgetool-tls
+    #   hosts:
+    #     - s3bridgetool.example.com
+
+persistence:
+  # Tek kalici hacim: SQLite DB + katalog snapshot'lari + job loglari hepsi
+  # /app/data altinda (bkz. Dockerfile ENV S3BT_DATABASE_URL/CATALOG_STORAGE_PATH/
+  # JOB_LOG_DIR). CLAUDE.md Bolum 4: 6M nesnelik "detailed" bir katalog
+  # snapshot'i ~1GB - saklama politikasi ve katalog sayisina gore boyutu
+  # arttirin.
+  enabled: true
+  existingClaim: ""     # doluysa asagidaki size/storageClassName yoksayilir, mevcut PVC dogrudan kullanilir
+  accessMode: ReadWriteOnce   # SQLite tek yazicilidir - RWX'e gerek yok
+  size: 10Gi             ## DEĞİŞTİR: beklenen katalog/DB hacminize gore ayarlayin (yukaridaki uyari)
+  storageClassName: ""   # bos = kumenin varsayilan StorageClass'i. Ortama gore orn: AKS -> managed-csi, OCP/ODF -> ocs-storagecluster-ceph-rbd
+  annotations: {}
+
+secret:
+  # CLAUDE.md Bolum 9: sirlar imaja GOMULMEZ, sadece runtime ortam degiskeni
+  # olarak verilir. Iki mod:
+  #   1) create: true  -> bu chart'in yonettigi bir Secret olusturulur
+  #      (asagidaki masterKey/jwtSecret degerlerinden). Release silinince bu
+  #      Secret de silinir.
+  #   2) create: false + existingSecretName -> onceden
+  #      `kubectl create secret generic ... --from-literal=S3BT_MASTER_KEY=...
+  #      --from-literal=S3BT_JWT_SECRET=...` ile ya da bir sir yoneticisiyle
+  #      (Sealed Secrets, Vault - Bolum 9 "ileride Vault" notu) olusturulmus
+  #      bir Secret'a sadece referans verilir; chart onu OLUSTURMAZ/SILMEZ.
+  create: true
+  existingSecretName: ""
+  # DEĞİŞTİR: `openssl rand -base64 32` ile uretin. create: true iken bos
+  # birakilirsa chart kasitli olarak HATA verir (guvensiz varsayilan sir
+  # kullanmaz). DIKKAT: ilk kurulumdan sonra bu degeri SABIT tutun - degisirse
+  # DB'de sifreli duran ortam credential'lari coz\ulemez hale gelir (bkz.
+  # backend/app/services/db_migration.py, backend/app/security/secrets.py).
+  masterKey: ""
+  # DEĞİŞTİR: `openssl rand -base64 32` ile uretin. Bu degistiginde sadece
+  # mevcut oturum token'lari (JWT) gecersiz olur, credential'lari etkilemez.
+  jwtSecret: ""
+  # existingSecretName kullanildiginda o Secret icindeki beklenen key adlari:
+  masterKeyKey: S3BT_MASTER_KEY
+  jwtSecretKey: S3BT_JWT_SECRET
+
+# Ek ortam degiskenleri - imaj zaten S3BT_DATABASE_URL, S3BT_CATALOG_STORAGE_PATH,
+# S3BT_JOB_LOG_DIR, S3BT_FRONTEND_STATIC_DIR icin varsayilan degerler tasir
+# (Dockerfile ENV). Farkli bir deger gerekiyorsa (orn. harici PostgreSQL DSN,
+# CLAUDE.md Bolum 7.10) buraya ekleyin. Sir DEGERLERI icin extraEnv yerine
+# extraEnvFrom + ayri bir Secret kullanin.
+extraEnv: []
+  # - name: S3BT_DATABASE_URL
+  #   value: postgresql+psycopg2://user:pass@pg-host:5432/s3bridgetool
+extraEnvFrom: []
+  # - secretRef:
+  #     name: s3bridgetool-postgres
+
+resources:
+  ## DEĞİŞTİR: yuk profilinize gore ayarlayin. rclone kopyalama/verify
+  ## job'lari CPU-yogun olabilir (CLAUDE.md Bolum 12.6); her job ayri OS
+  ## process'i olarak calisir (Bolum 3), bu limitler sadece API/supervisor
+  ## container'inin kendisi icindir.
+  requests:
+    cpu: 250m
+    memory: 256Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
+
+probes:
+  readiness:
+    initialDelaySeconds: 5
+    periodSeconds: 10
+  liveness:
+    initialDelaySeconds: 15
+    periodSeconds: 30
+  startup:
+    # Ilk acilista docker-entrypoint.sh once `alembic upgrade head` calistirir
+    # - buyuk bir DB'de sure alabilir, bu yuzden ayri/gevsek bir startupProbe.
+    failureThreshold: 30
+    periodSeconds: 5
+
+podSecurityContext:
+  # Pod Security Standards "restricted" profili (bircok yonetilen kumede -
+  # AKS dahil - varsayilan olarak zorlanir) ve OpenShift'in 4.11+ varsayilan
+  # "restricted-v2" SCC'si seccompProfile ister; bu ucunde de gecerli tek
+  # deger RuntimeDefault'tur.
+  seccompProfile:
+    type: RuntimeDefault
+  # runAsUser BILEREK burada YOK: OCP'nin varsayilan "restricted" SCC'si
+  # rastgele bir UID atar (GID hep 0); duz Kubernetes/AKS'te imajin kendi
+  # sabit UID'i (10001, Dockerfile USER) kullanilir. Boylece ayni chart hem
+  # OCP hem duz Kubernetes'te degisiklik gerekmeden calisir.
+
+containerSecurityContext:
+  runAsNonRoot: true
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: ["ALL"]
+
+podAnnotations: {}
+podLabels: {}
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

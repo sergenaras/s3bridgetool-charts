@@ -1,0 +1,30 @@
+s3bridgetool kuruldu (release: {{ .Release.Name }}, namespace: {{ .Release.Namespace }}).
+
+Erisim:
+{{- if .Values.route.enabled }}
+  https://{{ .Values.route.host }}/ui/
+{{- else if .Values.ingress.enabled }}
+  http{{ if .Values.ingress.tls }}s{{ end }}://{{ .Values.ingress.host }}/ui/
+{{- else }}
+  Route/Ingress kapali (route.enabled=false, ingress.enabled=false) - port-forward ile erisin:
+    kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "s3bridgetool.fullname" . }} 8000:{{ .Values.service.port }}
+    -> http://localhost:8000/ui/
+{{- end }}
+
+Saglik: /health
+
+Job durumunu izleyin:
+  kubectl -n {{ .Release.Namespace }} get pods -l "app.kubernetes.io/instance={{ .Release.Name }}" -w
+  kubectl -n {{ .Release.Namespace }} logs -f deploy/{{ include "s3bridgetool.fullname" . }}
+
+{{- if .Values.secret.create }}
+
+DIKKAT: S3BT_MASTER_KEY sabit tutulmali - bu Secret silinip
+farkli bir masterKey ile yeniden olusturulursa DB'de sifreli duran ortam
+credential'lari coz\ulemez hale gelir (CLAUDE.md Bolum 9).
+{{- end }}
+
+DIKKAT: varsayilan veritabani SQLite'tir - bu Deployment kasitli olarak
+replicas: 1 sabittir (birden fazla pod ayni SQLite dosyasina yazamaz).
+Coklu pod / yatay olcekleme icin once uygulama icinden Ayarlar ekranindan
+PostgreSQL'e gecin (CLAUDE.md Bolum 2, 7.10).

@@ -1,0 +1,122 @@
+{{- include "s3bridgetool.validate" . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "s3bridgetool.fullname" . }}
+  labels:
+    {{- include "s3bridgetool.labels" . | nindent 4 }}
+spec:
+  ## DIKKAT: varsayilan veritabani SQLite'tir - tek dosyadir ve PVC
+  ## ReadWriteOnce uzerinde durur. replicas > 1 birden fazla pod'un ayni
+  ## SQLite dosyasina ayni anda yazmasina yol acar (veri bozulmasi riski).
+  ## Coklu pod / yatay olcekleme icin once Ayarlar ekranindan PostgreSQL'e
+  ## gecin (CLAUDE.md Bolum 2, 7.10, "Postgres'e tasi" sihirbazi) - bu
+  ## deger bilerek values.yaml'a acilmadi, degistirmeyin.
+  replicas: 1
+  strategy:
+    # RWO PVC tek pod'a baglidir: eskisi tam sonlanmadan yenisi PVC'yi mount
+    # edemez, bu yuzden RollingUpdate degil Recreate kullanilir.
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "s3bridgetool.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "s3bridgetool.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # Pod Security Standards "restricted" profili (bircok yonetilen
+      # kumede - AKS dahil - varsayilan olarak zorlanir) ve OpenShift'in
+      # 4.11+ varsayilan "restricted-v2" SCC'si seccompProfile ister; bu
+      # ucunde de gecerli tek bir deger:
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: {{ include "s3bridgetool.name" . }}
+          image: {{ include "s3bridgetool.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - secretRef:
+                name: {{ include "s3bridgetool.secretName" . }}
+            {{- with .Values.extraEnvFrom }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          # S3BT_DATABASE_URL, S3BT_CATALOG_STORAGE_PATH, S3BT_JOB_LOG_DIR,
+          # S3BT_FRONTEND_STATIC_DIR imajin kendi ENV varsayilanlarinda
+          # tanimli (Dockerfile) - burada tekrarlamaya gerek yok. Farkli bir
+          # deger gerekiyorsa values.yaml'daki extraEnv'i kullanin.
+          {{- with .Values.extraEnv }}
+          env:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          securityContext:
+            # CLAUDE.md Bolum 10: imaj sabit UID 10001 / GID 0 ile calisir
+            # (USER 10001:0, Dockerfile). OCP'nin varsayilan "restricted"
+            # SCC'si zaten rastgele bir UID atar (GID hep 0) - runAsUser
+            # burada BILEREK belirtilmiyor ki hem OCP hem duz Kubernetes'te
+            # (imajin varsayilan UID'i ile) sorunsuz calissin.
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: {{ .Values.probes.readiness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.probes.readiness.periodSeconds }}
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: {{ .Values.probes.liveness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.probes.liveness.periodSeconds }}
+          startupProbe:
+            # Ilk acilista `docker-entrypoint.sh` once `alembic upgrade head`
+            # calistirir - buyuk bir DB'de bu sure alabilir, bu yuzden
+            # ayri/gevsek bir startupProbe kullanilir.
+            httpGet:
+              path: /health
+              port: http
+            failureThreshold: {{ .Values.probes.startup.failureThreshold }}
+            periodSeconds: {{ .Values.probes.startup.periodSeconds }}
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "s3bridgetool.pvcName" . }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - name: tmp
+          emptyDir: {}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
