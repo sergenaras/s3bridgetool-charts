@@ -7,7 +7,7 @@ description: >-
   icin), gomulu tek-instance PostgreSQL (onerilen, pod olarak calisan her
   kurulum icin) veya harici/operator-yonetimli PostgreSQL destekler.
 type: application
-version: 0.2.0
+version: 0.2.1
 appVersion: "0.1.0"
 keywords:
   - s3

@@ -1,7 +1,6 @@
 {{- if .Values.route.enabled }}
-# OpenShift'e ozeldir (route.openshift.io/v1) - CLAUDE.md Bolum 2: "Calisma
-# yeri: OCP deployment oncelikli". Duz Kubernetes/AKS icin bunun yerine
-# ingress.enabled kullanilir.
+# OpenShift'e ozeldir (route.openshift.io/v1). Duz Kubernetes/AKS icin
+# bunun yerine ingress.enabled kullanilir.
 apiVersion: route.openshift.io/v1
 kind: Route
 metadata:

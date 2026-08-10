@@ -9,11 +9,10 @@
 #     --set-string postgresql.auth.password="$(openssl rand -hex 24)"
 #   oc adm policy add-scc-to-user anyuid -z default -n s3bridgetool
 #
-# CLAUDE.md Bolum 2: "Calisma yeri: OCP deployment oncelikli" - Route,
-# HAProxy router ile dogal entegre olur (edge TLS terminasyonu).
+# Route, HAProxy router ile dogal entegre olur (edge TLS terminasyonu).
 
 image:
-  repository: image-registry.openshift-image-registry.svc:5000/s3bridgetool/s3bridgetool   ## DEĞİŞTİR: OCP dahili registry (`oc registry info`) ya da air-gapped Harbor adresi (CLAUDE.md Bolum 10)
+  repository: image-registry.openshift-image-registry.svc:5000/s3bridgetool/s3bridgetool   ## DEĞİŞTİR: OCP dahili registry (`oc registry info`) ya da air-gapped Harbor adresi
   tag: "1.0.0"   ## DEĞİŞTİR: build ettiginiz imajin etiketi
 
 route:
@@ -32,25 +31,18 @@ persistence:
   ## kumenin varsayilan StorageClass'i kullanilir.
   # storageClassName: ocs-storagecluster-ceph-rbd
 
-# kontrol 31 (2026-08-10) saha bulgusu: gercek bir OCP'de (Ceph RBD PVC),
-# SQLite'in tek-yazicili kilidi BOS/kucuk bir veritabaninda bile Bolum 3'un
-# "her job ayri process" mimarisiyle (replicaCount=1, AYNI pod icinde)
-# 88+ saniyelik kilit tutmalarina yol acti (testler/2026.08.10). OCP
-# ornek degerleri bu yuzden PostgreSQL'i VARSAYILAN olarak acar - bu
-# artik "buyuk veri seti"nde bir sonraki adim degil, ilk kurulumdan
-# itibaren onerilen yapilandirmadir.
+# PostgreSQL varsayilan olarak acik (onerilen yapilandirma - SQLite tek-
+# yazicilidir, eszamanli is yukunde kilit gecikmesine yol acabilir).
 #
 # DIKKAT: gomulu StatefulSet resmi postgres imajinin sabit UID/GID 999'unu
 # kullanir - OCP'nin varsayilan restricted SCC'si BUNU REDDEDER. Yukaridaki
 # `oc adm policy add-scc-to-user anyuid -z default -n <namespace>` komutu
 # BU YUZDEN kurulum komutunun bir PARCASI (atlanirsa pod
 # CreateContainerConfigError'da kalir). Kumenizde zaten sertifikali bir
-# PostgreSQL operatoru (CloudNativePG, Crunchy - OperatorHub'da OCP-
-# sertifikali) calisiyorsa, anyuid vermek yerine postgresql.enabled: false
-# yapip extraEnv/extraEnvFrom ile o operatorun urettigi baglanti Secret'ina
-# referans vermeyi tercih edebilirsiniz (README.md "OpenShift'te gomulu
-# PostgreSQL" bolumu) - cogu kurumsal OCP shop'u icin bu daha dogru yoldur,
-# gomulu StatefulSet sadece hizli baslangic/degerlendirme icindir.
+# PostgreSQL operatoru (CloudNativePG, Crunchy) calisiyorsa, anyuid vermek
+# yerine postgresql.enabled: false yapip extraEnv/extraEnvFrom ile o
+# operatorun urettigi baglanti Secret'ina referans vermeyi tercih
+# edebilirsiniz (README.md "PostgreSQL" bolumu).
 postgresql:
   enabled: true
   persistence:

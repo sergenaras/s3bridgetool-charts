@@ -1,9 +1,9 @@
 {{- if and .Values.persistence.enabled (not .Values.persistence.existingClaim) }}
 # Tek kalici hacim: SQLite DB + katalog snapshot'lari + job loglari hepsi
 # /app/data altinda (bkz. Dockerfile ENV S3BT_DATABASE_URL/CATALOG_STORAGE_PATH/
-# JOB_LOG_DIR). CLAUDE.md Bolum 4: 6M nesnelik "detailed" bir katalog
-# snapshot'i ~1GB - saklama politikasi ve katalog sayisina gore boyutu
-# arttirin (values.yaml persistence.size).
+# JOB_LOG_DIR). 6M nesnelik "detailed" bir katalog snapshot'i ~1GB -
+# saklama politikasi ve katalog sayisina gore boyutu arttirin
+# (values.yaml persistence.size).
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

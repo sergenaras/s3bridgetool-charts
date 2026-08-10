@@ -11,7 +11,7 @@
 # gereken alanlardir.
 
 image:
-  repository: s3bridgetool   ## DEĞİŞTİR: registry adresiniz (Harbor, ACR, OCP dahili registry - CLAUDE.md Bolum 10 air-gapped senaryosu)
+  repository: s3bridgetool   ## DEĞİŞTİR: registry adresiniz (Harbor, ACR, OCP dahili registry - air-gapped senaryolar icin)
   tag: ""                    # bos birakilirsa Chart.yaml'daki appVersion kullanilir
   pullPolicy: IfNotPresent
 
@@ -22,57 +22,43 @@ nameOverride: ""
 fullnameOverride: ""
 
 # DIKKAT: replicaCount BILEREK burada/values'ta YOK, templates/deployment.yaml
-# icinde 1 olarak SABITLENMIS durumda. Varsayilan veritabani SQLite'tir - tek
-# dosyadir ve PVC ReadWriteOnce uzerinde durur; birden fazla pod'un ayni anda
-# yazmasi veri bozulmasi riski dogurur (CLAUDE.md Bolum 2, 7.10). Coklu pod /
-# yatay olceklemeden once Ayarlar ekranindan PostgreSQL'e gecin ("Postgres'e
-# tasi" sihirbazi) - bu deger o zaman bile chart disinda, bilerek ele
-# alinmasi gereken bir karardir.
+# icinde 1 olarak SABITLENMIS durumda - job supervisor mimarisi (her is
+# ayri process, AYNI pod icinde) coklu pod yatay olcekleme icin
+# tasarlanmadi. postgresql.enabled=true ile bile bu deger degismez.
 
 postgresql:
-  # kontrol 31 (2026-08-10): SQLite'in tek-yazicili kilidi veri boyutundan
-  # BAGIMSIZ bir sorun - gercek bir OCP'de (Ceph RBD PVC), BOS/kucuk bir
-  # veritabaninda bile Bolum 3'un "her job ayri process" mimarisiyle
-  # (AYNI POD icinde bile, replicaCount=1 iken) 88+ saniyelik kilit
-  # tutmalarina yol actigi dogrulandi (testler/2026.08.10). Pod olarak
-  # calisan HER kurulum icin PostgreSQL artik onerilir - sadece 2M+
-  # satirlik "buyuk veri seti" durumu icin degil.
+  # SQLite tek-yazicilidir; birden fazla eszamanli is (Eşitleme/Katalog,
+  # her biri ayri process - bkz. deployment.yaml replicas notu) ayni
+  # veritabani dosyasinda kilit cakismasina yol acabilir. PostgreSQL
+  # (MVCC, satir-seviyeli kilit) bu sinifi ortadan kaldirir - pod olarak
+  # calisan kurulumlar icin onerilen yapilandirmadir.
   #
   # true iken bu chart KENDI, minimal, tek-instance PostgreSQL
-  # StatefulSet'ini kurar (Bitnami/harici bir subchart DEGIL - CLAUDE.md
-  # Bolum 10 "air-gapped'de surpriz internet bagimliligi yok" ilkesiyle
-  # tutarli). false iken (bu dosyadaki temel varsayilan - var olan bir
-  # SQLite kurulumunu `helm upgrade` sirasinda SESSIZCE etkilememesi icin,
-  # Bolum 7.10 "otomatik sessiz tasima YOK" ilkesi chart seviyesinde de
-  # gecerli) extraEnv/extraEnvFrom ile kendi yonettiginiz (orn. OpenShift'te
-  # CloudNativePG/Crunchy operatorunun urettigi) harici bir PostgreSQL'e
-  # baglanabilirsiniz - bu HER ZAMAN desteklenir, degismedi.
+  # StatefulSet'ini kurar (Bitnami/harici bir subchart DEGIL - sadece
+  # `postgresql.image.repository`'yi kendi registry'nize mirror'lamaniz
+  # yeterli). false iken (bu dosyadaki temel varsayilan) extraEnv/
+  # extraEnvFrom ile kendi yonettiginiz harici bir PostgreSQL'e (orn. bir
+  # operatorun urettigi) baglanabilirsiniz.
   #
-  # DIKKAT (OpenShift): gomulu StatefulSet resmi postgres imajinin sabit
-  # UID/GID 999'unu kullanir - OCP'nin varsayilan restricted SCC'si bunu
-  # REDDEDER. bkz. values-openshift.yaml + README.md "OpenShift'te gomulu
-  # PostgreSQL" bolumu (anyuid SCC gerekir ya da harici bir operator tercih
-  # edin).
+  # OpenShift: gomulu StatefulSet resmi postgres imajinin sabit UID/GID
+  # 999'unu kullanir - varsayilan restricted SCC'si bunu reddeder, bkz.
+  # values-openshift.yaml + README.md "PostgreSQL" bolumu.
   enabled: false
   image:
-    repository: postgres   ## DEĞİŞTİR: air-gapped registry'nize gore (orn. harbor.example.com/library/postgres) - CLAUDE.md Bolum 10
+    repository: postgres   ## DEĞİŞTİR: air-gapped registry'nize gore (orn. harbor.example.com/library/postgres)
     tag: "16"
   auth:
     username: s3bridgetool
     database: s3bridgetool
     # DEĞİŞTİR: `openssl rand -hex 24` ile uretin (BASE64 DEGIL - `/` `+` `=`
-    # gibi karakterler DSN'in kendi ayiricilarina karisip
-    # `postgresql+psycopg2://user:PAROLA@host/db` baglanti string'ini
-    # sessizce bozar; hex alfabesi `[0-9a-f]` DSN'de her zaman guvenlidir).
-    # Bos birakilirsa (ve postgresql.enabled=true ise) chart kasitli olarak
-    # HATA verir (secret.masterKey ile AYNI ilke - guvensiz bir varsayilan
-    # sir KULLANILMAZ); DSN'i bozacak bir karakter icerirse de ayrica HATA
-    # verir (_helpers.tpl validate). DIKKAT: ilk kurulumdan sonra bu degeri
-    # SABIT tutun.
+    # gibi karakterler baglanti string'inin kendi ayiricilariyla catisir).
+    # Bos birakilirsa (postgresql.enabled=true iken) ya da DSN'i bozacak
+    # bir karakter icerirse chart HATA verir. Ilk kurulumdan sonra sabit
+    # tutulmalidir.
     password: ""
   persistence:
     enabled: true
-    size: 20Gi              ## DEĞİŞTİR: beklenen katalog/DB hacminize gore (CLAUDE.md Bolum 4)
+    size: 20Gi              ## DEĞİŞTİR: beklenen katalog/DB hacminize gore
     storageClassName: ""    # bos = kumenin varsayilan StorageClass'i
   resources:
     requests:
@@ -90,10 +76,9 @@ service:
 
 route:
   # OpenShift'e ozel (route.openshift.io/v1) - sadece OCP kumelerinde
-  # mevcuttur. CLAUDE.md Bolum 2: "Calisma yeri: OCP deployment oncelikli",
-  # bu yuzden OCP'de ingress.enabled DEGIL route.enabled kullanilir (HAProxy
-  # router ile dogal entegre, edge TLS). ingress.enabled ile AYNI ANDA true
-  # OLMAMALIDIR - ikisi de acilirsa chart render hatasi verir.
+  # mevcuttur (HAProxy router ile dogal entegre, edge TLS). ingress.enabled
+  # ile AYNI ANDA true OLMAMALIDIR - ikisi de acilirsa chart render hatasi
+  # verir.
   enabled: false
   host: ""   ## DEĞİŞTİR: orn. s3bridgetool.apps.example.com (`oc get routes`/kume ingress domain'i ile eslesmeli)
   termination: edge
@@ -118,9 +103,8 @@ ingress:
 persistence:
   # Tek kalici hacim: SQLite DB + katalog snapshot'lari + job loglari hepsi
   # /app/data altinda (bkz. Dockerfile ENV S3BT_DATABASE_URL/CATALOG_STORAGE_PATH/
-  # JOB_LOG_DIR). CLAUDE.md Bolum 4: 6M nesnelik "detailed" bir katalog
-  # snapshot'i ~1GB - saklama politikasi ve katalog sayisina gore boyutu
-  # arttirin.
+  # JOB_LOG_DIR). 6M nesnelik "detailed" bir katalog snapshot'i ~1GB -
+  # saklama politikasi ve katalog sayisina gore boyutu arttirin.
   enabled: true
   existingClaim: ""     # doluysa asagidaki size/storageClassName yoksayilir, mevcut PVC dogrudan kullanilir
   accessMode: ReadWriteOnce   # SQLite tek yazicilidir - RWX'e gerek yok
@@ -129,8 +113,8 @@ persistence:
   annotations: {}
 
 secret:
-  # CLAUDE.md Bolum 9: sirlar imaja GOMULMEZ, sadece runtime ortam degiskeni
-  # olarak verilir. Iki mod:
+  # Sirlar imaja GOMULMEZ, sadece runtime ortam degiskeni olarak verilir.
+  # Iki mod:
   #   1) create: true  -> bu chart'in yonettigi bir Secret olusturulur
   #      (asagidaki masterKey/jwtSecret degerlerinden). Release silinince bu
   #      Secret de silinir.
@@ -144,8 +128,7 @@ secret:
   # DEĞİŞTİR: `openssl rand -base64 32` ile uretin. create: true iken bos
   # birakilirsa chart kasitli olarak HATA verir (guvensiz varsayilan sir
   # kullanmaz). DIKKAT: ilk kurulumdan sonra bu degeri SABIT tutun - degisirse
-  # DB'de sifreli duran ortam credential'lari coz\ulemez hale gelir (bkz.
-  # backend/app/services/db_migration.py, backend/app/security/secrets.py).
+  # DB'de sifreli duran ortam credential'lari cozulemez hale gelir.
   masterKey: ""
   # DEĞİŞTİR: `openssl rand -base64 32` ile uretin. Bu degistiginde sadece
   # mevcut oturum token'lari (JWT) gecersiz olur, credential'lari etkilemez.
@@ -156,9 +139,9 @@ secret:
 
 # Ek ortam degiskenleri - imaj zaten S3BT_DATABASE_URL, S3BT_CATALOG_STORAGE_PATH,
 # S3BT_JOB_LOG_DIR, S3BT_FRONTEND_STATIC_DIR icin varsayilan degerler tasir
-# (Dockerfile ENV). Farkli bir deger gerekiyorsa (orn. harici PostgreSQL DSN,
-# CLAUDE.md Bolum 7.10) buraya ekleyin. Sir DEGERLERI icin extraEnv yerine
-# extraEnvFrom + ayri bir Secret kullanin.
+# (Dockerfile ENV). Farkli bir deger gerekiyorsa (orn. harici PostgreSQL
+# DSN) buraya ekleyin. Sir DEGERLERI icin extraEnv yerine extraEnvFrom +
+# ayri bir Secret kullanin.
 extraEnv: []
   # - name: S3BT_DATABASE_URL
   #   value: postgresql+psycopg2://user:pass@pg-host:5432/s3bridgetool
@@ -168,9 +151,9 @@ extraEnvFrom: []
 
 resources:
   ## DEĞİŞTİR: yuk profilinize gore ayarlayin. rclone kopyalama/verify
-  ## job'lari CPU-yogun olabilir (CLAUDE.md Bolum 12.6); her job ayri OS
-  ## process'i olarak calisir (Bolum 3), bu limitler sadece API/supervisor
-  ## container'inin kendisi icindir.
+  ## job'lari CPU-yogun olabilir; her job ayri OS process'i olarak
+  ## calisir, bu limitler sadece API/supervisor container'inin kendisi
+  ## icindir.
   requests:
     cpu: 250m
     memory: 256Mi

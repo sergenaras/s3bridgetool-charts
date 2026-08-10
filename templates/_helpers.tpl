@@ -80,12 +80,9 @@ Kalici veri hacmi icin PVC adi (existingClaim verilmisse onu kullanir).
 {{- end }}
 
 {{/*
-kontrol 31 (2026-08-10): bu chart'in KENDI baglanti bagimliligi olmayan,
-minimal, tek-instance PostgreSQL StatefulSet'i icin adlar. Bitnami/harici
-bir subchart DEGIL (CLAUDE.md Bolum 10: air-gapped'de her sey build/imaj
-zamaninda sabitlenir, chart kurulumu sirasinda surpriz bir internet
-bagimliligi olmamali) - sadece resmi `postgres` imajini calistiran kucuk bir
-StatefulSet+Service+Secret ucuzu.
+Bu chart'in kendi, minimal, tek-instance PostgreSQL StatefulSet'i icin
+adlar (Bitnami/harici bir subchart DEGIL - resmi `postgres` imajini
+calistiran bir StatefulSet+Service+Secret ucuzu).
 */}}
 {{- define "s3bridgetool.postgresql.fullname" -}}
 {{- printf "%s-postgresql" (include "s3bridgetool.fullname" .) | trunc 63 | trimSuffix "-" }}
@@ -107,20 +104,18 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end }}
 
 {{/*
-Uygulamanin kullanacagi tam DSN. postgresql.enabled=true iken chart
-tarafindan (asagidaki Secret icine) hesaplanir - parola Helm degerlerinden
-gecer (secret.masterKey/jwtSecret ile AYNI kurulan desen: `required` ile
-zorunlu kilinir, guvensiz bir varsayilan OLUSTURULMAZ).
+Uygulamanin kullanacagi tam DSN - postgresql.enabled=true iken asagidaki
+Secret icine hesaplanir.
 */}}
 {{- define "s3bridgetool.postgresql.databaseUrl" -}}
-{{- $password := required "postgresql.auth.password zorunludur (postgresql.enabled=true iken) - `openssl rand -base64 24` ile uretin. Guvensiz bir varsayilan sir OLUSTURULMAZ. DIKKAT: ilk kurulumdan sonra bu degeri SABIT tutun (degisirse DB'ye zaten yazilmis veriye erisim kopar)." .Values.postgresql.auth.password }}
+{{- $password := required "postgresql.auth.password zorunludur (postgresql.enabled=true iken) - `openssl rand -hex 24` ile uretin. Ilk kurulumdan sonra sabit tutulmalidir." .Values.postgresql.auth.password }}
 {{- printf "postgresql+psycopg2://%s:%s@%s:5432/%s" .Values.postgresql.auth.username $password (include "s3bridgetool.postgresql.fullname" .) .Values.postgresql.auth.database }}
 {{- end }}
 
 {{/*
 route.enabled ve ingress.enabled ayni anda true olamaz - ikisi de kumeye
-disaridan giris yolu ekler ve OCP'de Route tercih edilir (CLAUDE.md Bolum 2).
-Deployment her zaman render edildigi icin kontrol oradan cagrilir.
+disaridan giris yolu ekler. Deployment her zaman render edildigi icin
+kontrol oradan cagrilir.
 */}}
 {{- define "s3bridgetool.validate" -}}
 {{- if and .Values.route.enabled .Values.ingress.enabled }}
@@ -136,10 +131,10 @@ Deployment her zaman render edildigi icin kontrol oradan cagrilir.
 {{- end }}
 {{- if .Values.postgresql.enabled }}
 {{- if not .Values.postgresql.auth.password }}
-{{- fail "postgresql.enabled=true ise postgresql.auth.password zorunludur (`openssl rand -hex 24` ile uretin). Bu chart'in kendi baglanti bagimliligi olmayan, tek-instance PostgreSQL StatefulSet'ini KULLANMAK istemiyorsaniz (orn. OpenShift'te CloudNativePG/Crunchy gibi bir operator zaten varsa) postgresql.enabled=false birakip extraEnv/extraEnvFrom ile kendi baglanti bilginizi verin (README.md)." }}
+{{- fail "postgresql.enabled=true ise postgresql.auth.password zorunludur (`openssl rand -hex 24` ile uretin). Bu StatefulSet'i kullanmak istemiyorsaniz (orn. harici/operator-yonetimli bir PostgreSQL varsa) postgresql.enabled=false birakip extraEnv/extraEnvFrom ile kendi baglanti bilginizi verin (README.md)." }}
 {{- end }}
 {{- if regexMatch "[@/:#? ]" .Values.postgresql.auth.password }}
-{{- fail "postgresql.auth.password '@' ':' '/' '#' '?' veya bosluk icermemelidir - bu karakterler S3BT_DATABASE_URL DSN'inin kendi ayiricilariyla catisip baglantiyi sessizce bozar (bu, gercek bir test sirasinda bulundu - bkz. testler/2026.08.10 kontrol 31). `openssl rand -hex 24` (SADECE [0-9a-f] uretir) her zaman guvenlidir." }}
+{{- fail "postgresql.auth.password '@' ':' '/' '#' '?' veya bosluk icermemelidir - bu karakterler S3BT_DATABASE_URL DSN'inin kendi ayiricilariyla catisir. `openssl rand -hex 24` (SADECE [0-9a-f] uretir) her zaman guvenlidir." }}
 {{- end }}
 {{- end }}
 {{- end }}

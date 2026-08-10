@@ -1,11 +1,8 @@
 {{- if .Values.postgresql.enabled }}
-# kontrol 31 (2026-08-10): bu chart'in KENDI, minimal, tek-instance
-# PostgreSQL StatefulSet'i - Bitnami/harici bir subchart DEGIL (CLAUDE.md
-# Bolum 10: air-gapped'de her sey build/imaj zamaninda sabitlenir, `helm
-# install` sirasinda surpriz bir internet bagimliligi olmamali; ayrica
-# Bitnami'nin 2025 imaj erisim degisikliklerine bagimli KALINMAZ). Resmi
-# `postgres` imajini calistirir - siz sadece imaji kendi air-gapped
-# registry'nize (Harbor/ACR/OCP dahili) mirror'lamaniz yeterli.
+# Bu chart'in kendi, minimal, tek-instance PostgreSQL StatefulSet'i -
+# Bitnami/harici bir subchart DEGIL. Resmi `postgres` imajini calistirir -
+# siz sadece imaji kendi air-gapped registry'nize (Harbor/ACR/OCP dahili)
+# mirror'lamaniz yeterli.
 #
 # DIKKAT (OpenShift): resmi postgres imaji sabit UID/GID 999 ile calisir.
 # OCP'nin varsayilan "restricted"/"restricted-v2" SCC'si rastgele bir UID

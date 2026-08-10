@@ -9,12 +9,9 @@ spec:
   ## DIKKAT: varsayilan veritabani SQLite'tir - tek dosyadir ve PVC
   ## ReadWriteOnce uzerinde durur. replicas > 1 birden fazla pod'un ayni
   ## SQLite dosyasina ayni anda yazmasina yol acar (veri bozulmasi riski).
-  ## postgresql.enabled=true (kontrol 31, onerilen) ile bu ozel risk
-  ## ortadan kalkar, AMA replicas HALA 1 sabittir - CLAUDE.md Bolum 3'un
-  ## job supervisor'i (her job ayri process, AYNI pod icinde) coklu pod
-  ## yatay olcekleme icin tasarlanmadi, bu chart'in kapsami DEGIL. Sadece
-  ## AYNI pod icindeki (SQLite'ta sorunlu, PostgreSQL'de MVCC ile guvenli)
-  ## eszamanli job yuku hedefleniyor.
+  ## postgresql.enabled=true ile bu risk ortadan kalkar, AMA replicas HALA
+  ## 1 sabittir - job supervisor mimarisi (her is ayri process, AYNI pod
+  ## icinde) coklu pod yatay olcekleme icin tasarlanmadi.
   replicas: 1
   strategy:
     # RWO PVC tek pod'a baglidir: eskisi tam sonlanmadan yenisi PVC'yi mount
@@ -56,11 +53,10 @@ spec:
             - secretRef:
                 name: {{ include "s3bridgetool.secretName" . }}
             {{- if .Values.postgresql.enabled }}
-            # kontrol 31: gomulu PostgreSQL Secret'i S3BT_DATABASE_URL'i
-            # buradan saglar - imajin kendi varsayilani (SQLite) ezilir.
-            # extraEnvFrom SONRA geldigi icin, kullanici ORADA da bir
-            # S3BT_DATABASE_URL saglarsa (kendi yonettigi harici bir DB)
-            # o kazanir - ikisini AYNI ANDA vermeyin (README.md).
+            # Gomulu PostgreSQL Secret'i S3BT_DATABASE_URL'i buradan saglar
+            # (imajin SQLite varsayilanini ezer). extraEnvFrom SONRA geldigi
+            # icin kullanici ORADA da S3BT_DATABASE_URL saglarsa o kazanir -
+            # ikisini AYNI ANDA vermeyin.
             - secretRef:
                 name: {{ include "s3bridgetool.postgresql.secretName" . }}
             {{- end }}
@@ -76,11 +72,11 @@ spec:
             {{- toYaml . | nindent 12 }}
           {{- end }}
           securityContext:
-            # CLAUDE.md Bolum 10: imaj sabit UID 10001 / GID 0 ile calisir
-            # (USER 10001:0, Dockerfile). OCP'nin varsayilan "restricted"
-            # SCC'si zaten rastgele bir UID atar (GID hep 0) - runAsUser
-            # burada BILEREK belirtilmiyor ki hem OCP hem duz Kubernetes'te
-            # (imajin varsayilan UID'i ile) sorunsuz calissin.
+            # Imaj sabit UID 10001 / GID 0 ile calisir (Dockerfile USER
+            # 10001:0). OCP'nin varsayilan "restricted" SCC'si zaten
+            # rastgele bir UID atar (GID hep 0) - runAsUser burada BILEREK
+            # belirtilmiyor ki hem OCP hem duz Kubernetes'te (imajin
+            # varsayilan UID'i ile) sorunsuz calissin.
             {{- toYaml .Values.containerSecurityContext | nindent 12 }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
