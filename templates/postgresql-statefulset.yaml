@@ -43,8 +43,6 @@ spec:
         runAsUser: 999
         runAsGroup: 999
         fsGroup: 999
-        seccompProfile:
-          type: RuntimeDefault
       containers:
         - name: postgresql
           image: "{{ .Values.postgresql.image.repository }}:{{ .Values.postgresql.image.tag }}"

@@ -36,12 +36,10 @@ spec:
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      # Pod Security Standards "restricted" profili (bircok yonetilen
-      # kumede - AKS dahil - varsayilan olarak zorlanir) ve OpenShift'in
-      # 4.11+ varsayilan "restricted-v2" SCC'si seccompProfile ister; bu
-      # ucunde de gecerli tek bir deger:
+      {{- with .Values.podSecurityContext }}
       securityContext:
-        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: {{ include "s3bridgetool.name" . }}
           image: {{ include "s3bridgetool.image" . }}

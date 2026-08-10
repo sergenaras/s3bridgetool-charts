@@ -124,7 +124,7 @@ s3bridgetool` ile tekrar gorebilirsiniz).
 | `postgresql.persistence.size` | `20Gi` | **DEĞİŞTİR** — beklenen katalog nesnesi hacmine gore. |
 | `extraEnv` / `extraEnvFrom` | `[]` | Ek ortam degiskenleri (orn. harici/operator-yonetimli PostgreSQL DSN'i - `postgresql.enabled=false` ile birlikte). |
 | `resources` | `250m/256Mi` istek, `1/1Gi` limit | **DEĞİŞTİR** — yuk profilinize gore. |
-| `podSecurityContext` / `containerSecurityContext` | nonroot, read-only rootfs, `RuntimeDefault` seccomp | Uygulama imaji sabit UID 10001/GID 0 ile calisir; degistirmeniz gerekmez. |
+| `podSecurityContext` / `containerSecurityContext` | `{}` / nonroot, read-only rootfs | Uygulama imaji sabit UID 10001/GID 0 ile calisir; degistirmeniz gerekmez. |
 | `nodeSelector` / `tolerations` / `affinity` | `{}` / `[]` / `{}` | |
 
 `replicaCount` **bilerek values'ta yok** — Deployment icinde `1` olarak
