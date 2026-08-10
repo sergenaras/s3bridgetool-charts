@@ -6,7 +6,8 @@
 #     -f deploy/helm/s3bridgetool/values-kubernetes.yaml \
 #     --set image.repository=<DEĞİŞTİR> \
 #     --set-string secret.masterKey="$(openssl rand -base64 32)" \
-#     --set-string secret.jwtSecret="$(openssl rand -base64 32)"
+#     --set-string secret.jwtSecret="$(openssl rand -base64 32)" \
+#     --set-string postgresql.auth.password="$(openssl rand -hex 24)"
 #
 # On kosul: kumede bir Ingress Controller kurulu olmali (orn. ingress-nginx).
 
@@ -36,3 +37,16 @@ persistence:
   ## asagidaki satiri acin. Bos birakilirsa kumenin varsayilan
   ## StorageClass'i kullanilir.
   # storageClassName: local-path
+
+# kontrol 31 (2026-08-10) saha bulgusu: SQLite'in tek-yazicili kilidi
+# gercek OCP/Ceph RBD'de veri boyutundan BAGIMSIZ olarak onlarca saniyelik
+# gecikmelere yol acti (testler/2026.08.10) - duz Kubernetes'in kendi
+# StorageClass'larinda (local-path, longhorn vb.) da AYNI mimari risk
+# gecerlidir (tek-yazicili SQLite dosyasi + coklu process). Plain
+# Kubernetes'te OpenShift'in restricted SCC kisitlamasi YOK - bu yuzden
+# ekstra bir izin adimina gerek kalmadan varsayilan olarak acilir.
+postgresql:
+  enabled: true
+  persistence:
+    size: 20Gi   ## DEĞİŞTİR: beklenen katalog/DB hacminize gore
+    # storageClassName: local-path

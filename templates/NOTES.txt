@@ -24,7 +24,19 @@ farkli bir masterKey ile yeniden olusturulursa DB'de sifreli duran ortam
 credential'lari coz\ulemez hale gelir (CLAUDE.md Bolum 9).
 {{- end }}
 
-DIKKAT: varsayilan veritabani SQLite'tir - bu Deployment kasitli olarak
-replicas: 1 sabittir (birden fazla pod ayni SQLite dosyasina yazamaz).
-Coklu pod / yatay olcekleme icin once uygulama icinden Ayarlar ekranindan
-PostgreSQL'e gecin (CLAUDE.md Bolum 2, 7.10).
+{{- if .Values.postgresql.enabled }}
+
+Veritabani: gomulu PostgreSQL ({{ include "s3bridgetool.postgresql.fullname" . }}, StatefulSet).
+Durumunu kontrol edin:
+  kubectl -n {{ .Release.Namespace }} get pod {{ include "s3bridgetool.postgresql.fullname" . }}-0
+{{- else }}
+
+DIKKAT: veritabani SQLite'tir (postgresql.enabled=false) - bu Deployment
+kasitli olarak replicas: 1 sabittir (birden fazla pod ayni SQLite
+dosyasina yazamaz). kontrol 31 (2026-08-10) saha bulgusu: SQLite'in
+tek-yazicili kilidi veri boyutundan BAGIMSIZ olarak gercek OCP/Ceph RBD'de
+onlarca saniyelik gecikmelere yol acabiliyor (testler/2026.08.10) - pod
+olarak calisan kurulumlar icin postgresql.enabled=true (README.md) ya da
+uygulama icinden Ayarlar ekranindan "Postgres'e tasi" onerilir (CLAUDE.md
+Bolum 2, 7.10).
+{{- end }}

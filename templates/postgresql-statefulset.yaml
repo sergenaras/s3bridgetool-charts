@@ -1,0 +1,122 @@
+{{- if .Values.postgresql.enabled }}
+# kontrol 31 (2026-08-10): bu chart'in KENDI, minimal, tek-instance
+# PostgreSQL StatefulSet'i - Bitnami/harici bir subchart DEGIL (CLAUDE.md
+# Bolum 10: air-gapped'de her sey build/imaj zamaninda sabitlenir, `helm
+# install` sirasinda surpriz bir internet bagimliligi olmamali; ayrica
+# Bitnami'nin 2025 imaj erisim degisikliklerine bagimli KALINMAZ). Resmi
+# `postgres` imajini calistirir - siz sadece imaji kendi air-gapped
+# registry'nize (Harbor/ACR/OCP dahili) mirror'lamaniz yeterli.
+#
+# DIKKAT (OpenShift): resmi postgres imaji sabit UID/GID 999 ile calisir.
+# OCP'nin varsayilan "restricted"/"restricted-v2" SCC'si rastgele bir UID
+# atar ve BU STATEFULSET'IN sabit runAsUser/runAsGroup=999 istegini
+# REDDEDER (SCC ihlali, pod Pending/CreateContainerConfigError kalir).
+# Iki secenek: (1) bu chart'in kullandigi ServiceAccount'a (varsayilan:
+# "default") anyuid SCC'sini tanimlayin:
+#     oc adm policy add-scc-to-user anyuid -z default -n <namespace>
+# (2) OCP'de zaten sertifikali bir PostgreSQL operatoru (CloudNativePG,
+# Crunchy - ikisi de OperatorHub'da OCP-sertifikali) calistiriyorsaniz
+# postgresql.enabled=false birakip extraEnv/extraEnvFrom ile o operatorun
+# urettigi baglanti Secret'ina referans verin (README.md) - cogu OCP
+# shop'u icin bu ASIL onerilen yoldur, bu StatefulSet sadece hizli
+# baslangic/duz Kubernetes/AKS icindir.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "s3bridgetool.postgresql.fullname" . }}
+  labels:
+    {{- include "s3bridgetool.postgresql.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ include "s3bridgetool.postgresql.fullname" . }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "s3bridgetool.postgresql.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "s3bridgetool.postgresql.selectorLabels" . | nindent 8 }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgresql
+          image: "{{ .Values.postgresql.image.repository }}:{{ .Values.postgresql.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: postgresql
+              containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: {{ .Values.postgresql.auth.username | quote }}
+            - name: POSTGRES_DB
+              value: {{ .Values.postgresql.auth.database | quote }}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "s3bridgetool.postgresql.secretName" . }}
+                  key: postgres-password
+            # PGDATA'yi mount'un kendisinin degil bir ALT dizininin
+            # icine alir - PVC'nin kok dizininde bazi CSI surucularinin
+            # biraktigi `lost+found` gibi girdiler resmi postgres
+            # imajinin ilk-baslatma "bos mu?" kontrolunu bozabiliyor.
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            # DIKKAT: readOnlyRootFilesystem BILEREK false - resmi postgres
+            # imaji calisirken kok dosya sistemine (/tmp, /var/run/postgresql
+            # vb.) yaziyor; salt-okunur icin ek emptyDir mount'lari gerekir,
+            # bu chart'in kapsamini asan bir karmasiklik (bkz. yukaridaki
+            # OCP notu - anyuid gerektiren ayni sinif odun).
+            readOnlyRootFilesystem: false
+          resources:
+            {{- toYaml .Values.postgresql.resources | nindent 12 }}
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", {{ .Values.postgresql.auth.username | quote }}, "-d", {{ .Values.postgresql.auth.database | quote }}]
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", {{ .Values.postgresql.auth.username | quote }}, "-d", {{ .Values.postgresql.auth.database | quote }}]
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+      {{- with .Values.postgresql.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.postgresql.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  {{- if .Values.postgresql.persistence.enabled }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          {{- include "s3bridgetool.postgresql.labels" . | nindent 10 }}
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- with .Values.postgresql.persistence.storageClassName }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.postgresql.persistence.size }}
+  {{- else }}
+      volumes:
+        - name: data
+          emptyDir: {}
+  {{- end }}
+{{- end }}

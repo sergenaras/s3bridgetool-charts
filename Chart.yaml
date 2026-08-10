@@ -3,10 +3,11 @@ name: s3bridgetool
 description: >-
   S3 uyumlu object storage ortamlari (AWS S3, MinIO, Ceph RGW, NooBaa, ...)
   arasinda denetlenebilir veri tasima ve dogrulama araci. OpenShift Route,
-  duz Kubernetes/AKS Ingress; SQLite (varsayilan, tek pod) veya harici
-  PostgreSQL destekler.
+  duz Kubernetes/AKS Ingress; SQLite (kucuk/tek kullanicili kurulumlar
+  icin), gomulu tek-instance PostgreSQL (onerilen, pod olarak calisan her
+  kurulum icin) veya harici/operator-yonetimli PostgreSQL destekler.
 type: application
-version: 0.1.0
+version: 0.2.0
 appVersion: "0.1.0"
 keywords:
   - s3

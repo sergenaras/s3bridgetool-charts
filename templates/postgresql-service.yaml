@@ -1,0 +1,19 @@
+{{- if .Values.postgresql.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "s3bridgetool.postgresql.fullname" . }}
+  labels:
+    {{- include "s3bridgetool.postgresql.labels" . | nindent 4 }}
+spec:
+  # Tek instance, StatefulSet'in kendi pod DNS'i uzerinden degil dogrudan
+  # Service adiyla erisilir (s3bridgetool.postgresql.databaseUrl) - peer
+  # discovery/replikasyon olmadigi icin headless Service'e gerek yok.
+  type: ClusterIP
+  ports:
+    - name: postgresql
+      port: 5432
+      targetPort: postgresql
+  selector:
+    {{- include "s3bridgetool.postgresql.selectorLabels" . | nindent 4 }}
+{{- end }}

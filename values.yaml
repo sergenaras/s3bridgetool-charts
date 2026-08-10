@@ -29,6 +29,61 @@ fullnameOverride: ""
 # tasi" sihirbazi) - bu deger o zaman bile chart disinda, bilerek ele
 # alinmasi gereken bir karardir.
 
+postgresql:
+  # kontrol 31 (2026-08-10): SQLite'in tek-yazicili kilidi veri boyutundan
+  # BAGIMSIZ bir sorun - gercek bir OCP'de (Ceph RBD PVC), BOS/kucuk bir
+  # veritabaninda bile Bolum 3'un "her job ayri process" mimarisiyle
+  # (AYNI POD icinde bile, replicaCount=1 iken) 88+ saniyelik kilit
+  # tutmalarina yol actigi dogrulandi (testler/2026.08.10). Pod olarak
+  # calisan HER kurulum icin PostgreSQL artik onerilir - sadece 2M+
+  # satirlik "buyuk veri seti" durumu icin degil.
+  #
+  # true iken bu chart KENDI, minimal, tek-instance PostgreSQL
+  # StatefulSet'ini kurar (Bitnami/harici bir subchart DEGIL - CLAUDE.md
+  # Bolum 10 "air-gapped'de surpriz internet bagimliligi yok" ilkesiyle
+  # tutarli). false iken (bu dosyadaki temel varsayilan - var olan bir
+  # SQLite kurulumunu `helm upgrade` sirasinda SESSIZCE etkilememesi icin,
+  # Bolum 7.10 "otomatik sessiz tasima YOK" ilkesi chart seviyesinde de
+  # gecerli) extraEnv/extraEnvFrom ile kendi yonettiginiz (orn. OpenShift'te
+  # CloudNativePG/Crunchy operatorunun urettigi) harici bir PostgreSQL'e
+  # baglanabilirsiniz - bu HER ZAMAN desteklenir, degismedi.
+  #
+  # DIKKAT (OpenShift): gomulu StatefulSet resmi postgres imajinin sabit
+  # UID/GID 999'unu kullanir - OCP'nin varsayilan restricted SCC'si bunu
+  # REDDEDER. bkz. values-openshift.yaml + README.md "OpenShift'te gomulu
+  # PostgreSQL" bolumu (anyuid SCC gerekir ya da harici bir operator tercih
+  # edin).
+  enabled: false
+  image:
+    repository: postgres   ## DEĞİŞTİR: air-gapped registry'nize gore (orn. harbor.example.com/library/postgres) - CLAUDE.md Bolum 10
+    tag: "16"
+  auth:
+    username: s3bridgetool
+    database: s3bridgetool
+    # DEĞİŞTİR: `openssl rand -hex 24` ile uretin (BASE64 DEGIL - `/` `+` `=`
+    # gibi karakterler DSN'in kendi ayiricilarina karisip
+    # `postgresql+psycopg2://user:PAROLA@host/db` baglanti string'ini
+    # sessizce bozar; hex alfabesi `[0-9a-f]` DSN'de her zaman guvenlidir).
+    # Bos birakilirsa (ve postgresql.enabled=true ise) chart kasitli olarak
+    # HATA verir (secret.masterKey ile AYNI ilke - guvensiz bir varsayilan
+    # sir KULLANILMAZ); DSN'i bozacak bir karakter icerirse de ayrica HATA
+    # verir (_helpers.tpl validate). DIKKAT: ilk kurulumdan sonra bu degeri
+    # SABIT tutun.
+    password: ""
+  persistence:
+    enabled: true
+    size: 20Gi              ## DEĞİŞTİR: beklenen katalog/DB hacminize gore (CLAUDE.md Bolum 4)
+    storageClassName: ""    # bos = kumenin varsayilan StorageClass'i
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+  nodeSelector: {}
+  tolerations: []
+
 service:
   type: ClusterIP
   port: 8000
