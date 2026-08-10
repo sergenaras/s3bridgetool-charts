@@ -5,7 +5,35 @@ entries:
       artifacthub.io/license: Apache-2.0
     apiVersion: v2
     appVersion: 0.1.0
-    created: "2026-08-03T11:38:51.369105+03:00"
+    created: "2026-08-10T17:56:26.363705+03:00"
+    description: S3 uyumlu object storage ortamlari (AWS S3, MinIO, Ceph RGW, NooBaa,
+      ...) arasinda denetlenebilir veri tasima ve dogrulama araci. OpenShift Route,
+      duz Kubernetes/AKS Ingress; SQLite (kucuk/tek kullanicili kurulumlar icin),
+      gomulu tek-instance PostgreSQL (onerilen, pod olarak calisan her kurulum icin)
+      veya harici/operator-yonetimli PostgreSQL destekler.
+    digest: 127e56b9943e9367084b396a1b25bd4428cbdaba278a514db54c352a303998b9
+    keywords:
+    - s3
+    - object-storage
+    - minio
+    - ceph-rgw
+    - rclone
+    - migration
+    - openshift
+    maintainers:
+    - name: s3bridgetool
+    name: s3bridgetool
+    sources:
+    - https://github.com/sergenaras/s3bridgetool-charts
+    type: application
+    urls:
+    - https://sergenaras.github.io/s3bridgetool-charts/s3bridgetool-0.2.0.tgz
+    version: 0.2.0
+  - annotations:
+      artifacthub.io/license: Apache-2.0
+    apiVersion: v2
+    appVersion: 0.1.0
+    created: "2026-08-10T17:56:26.35287+03:00"
     description: S3 uyumlu object storage ortamlari (AWS S3, MinIO, Ceph RGW, NooBaa,
       ...) arasinda denetlenebilir veri tasima ve dogrulama araci. OpenShift Route,
       duz Kubernetes/AKS Ingress; SQLite (varsayilan, tek pod) veya harici PostgreSQL
@@ -28,4 +56,4 @@ entries:
     urls:
     - https://sergenaras.github.io/s3bridgetool-charts/s3bridgetool-0.1.0.tgz
     version: 0.1.0
-generated: "2026-08-03T11:38:51.354041+03:00"
+generated: "2026-08-10T17:56:26.334887+03:00"
